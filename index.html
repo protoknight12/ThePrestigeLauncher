@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Prestige Launcher</title>
+<title>Idle Launcher</title>
 <style>
   :root { --bg:#1b2838; --bg2:#171a21; --panel:#2a475e; --side:#16202d; --text:#c7d5e0; --dim:#8f98a0; --accent:#66c0f4; --play:#5c7e10; --play2:#a4d007; }
   * { box-sizing:border-box; }
@@ -52,7 +52,7 @@
 </head>
 <body>
 <header>
-  <h1>PRESTIGE LAUNCHER</h1>
+  <h1>IDLE LAUNCHER</h1>
   <nav>Library</nav>
   <span class="spacer"></span>
   <a class="btn" href="https://galaxy.click/" target="_blank" rel="noopener" style="text-decoration:none">Find more games ↗</a>
@@ -70,7 +70,7 @@
   <form id="addForm" method="dialog">
     <h2 style="margin-top:0">Add a game</h2>
     <label for="fName">Name</label><input id="fName" required maxlength="80">
-    <label for="fUrl">Link</label><input id="fUrl" type="url" required placeholder="https://someone.github.io/The-Something-Tree/">
+    <label for="fUrl">Link</label><input id="fUrl" type="url" required placeholder="https://someone.github.io/some-idle-game/">
     <label for="fAuthor">Author (optional)</label><input id="fAuthor" maxlength="60">
     <label for="fDesc">Description (optional)</label><textarea id="fDesc" rows="3" maxlength="400"></textarea>
     <div class="err" id="fErr" role="alert"></div>
@@ -86,6 +86,8 @@ let custom = load(KEY_CUSTOM, []);
 let played = load(KEY_PLAYED, {});
 let selected = null;
 
+const builtins = () => BUILTIN_GAMES.map(g => ({ ...g, builtin: true }));
+const sections = () => SECTIONS.map(s => [s.name, builtins().filter(g => g.section === s.name), s.desc]);
 const allGames = () => [...BUILTIN_GAMES.map(g => ({ ...g, builtin: true })), ...custom];
 const hue = s => [...s].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7) % 360;
 const art = name => `linear-gradient(135deg, hsl(${hue(name)} 55% 35%), hsl(${(hue(name) + 60) % 360} 60% 18%))`;
@@ -104,7 +106,7 @@ function renderList() {
   const list = document.getElementById("list");
   list.replaceChildren();
   const match = g => !q || (g.name + " " + (g.author || "")).toLowerCase().includes(q);
-  const groups = [["Collection", BUILTIN_GAMES.map(g => ({ ...g, builtin: true }))], ["My games", custom]];
+  const groups = [...sections(), ["My games", custom]];
   for (const [title, games] of groups) {
     const shown = games.filter(match).sort((a, b) => a.name.localeCompare(b.name));
     list.append(el("li", { className: "group", textContent: `${title} (${shown.length})` }));
@@ -125,8 +127,9 @@ function card(g) {
   return b;
 }
 
-function shelf(title, games) {
-  return games.length ? el("div", { className: "shelf" }, el("h3", { textContent: title }), el("div", { className: "grid" }, ...games.map(card))) : "";
+function shelf(title, games, blurb) {
+  return games.length ? el("div", { className: "shelf" }, el("h3", { textContent: title }),
+    blurb ? el("p", { className: "meta", textContent: blurb }) : "", el("div", { className: "grid" }, ...games.map(card))) : "";
 }
 
 function renderHome() {
@@ -134,10 +137,10 @@ function renderHome() {
   const recent = allGames().filter(g => played[g.url]).sort((a, b) => played[b.url] - played[a.url]).slice(0, 6);
   view.replaceChildren(
     el("div", { className: "hero", style: "background:linear-gradient(135deg,#2a475e,#1b2838)" },
-      el("h2", { textContent: "Your tree library" }),
-      el("div", { className: "by", textContent: `${allGames().length} games. Pick one to play, or add your own with “+ Add a game”.` })),
+      el("h2", { textContent: "Your idle library" }),
+      el("div", { className: "by", textContent: `${allGames().length} games in ${SECTIONS.length} ecosystems. Pick one to play, or add your own with “+ Add a game”.` })),
     shelf("Recently played", recent),
-    shelf("Collection", BUILTIN_GAMES.map(g => ({ ...g, builtin: true }))),
+    ...sections().map(([name, games, blurb]) => shelf(name, games, blurb)),
     shelf("My games", custom));
 }
 
@@ -151,6 +154,7 @@ function select(g) {
   const bar = el("div", { className: "bar" }, playA,
     el("div", { className: "meta" }, "LAST PLAYED", el("b", { textContent: last })),
     el("div", { className: "meta" }, "TYPE", el("b", { textContent: g.builtin ? g.tag : "Added by you" })),
+    g.section ? el("div", { className: "meta" }, "ECOSYSTEM", el("b", { textContent: g.section })) : "",
     el("div", { className: "meta" }, "LINK", el("b", { textContent: new URL(g.url).host })));
   if (!g.builtin) {
     const del = el("button", { className: "danger", textContent: "Remove from library" });
